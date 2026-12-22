@@ -6,6 +6,7 @@ import { DashboardView } from './components/DashboardView';
 import { InfoPages } from './components/InfoPages';
 import { LoginView } from './components/LoginView';
 import { WelcomeOnboardingModal } from './components/WelcomeOnboardingModal';
+import { LoadingScreen } from './components/LoadingScreen';
 import { supabase, isSupabaseConfigured } from './lib/supabase';
 
 const SESSION_TIMEOUT_MS = 30 * 60 * 1000; // 30 minutes of inactivity
@@ -282,11 +283,7 @@ export default function App() {
   };
 
   if (!authReady) {
-    return (
-      <div className="min-h-screen bg-[#fcfdfd] flex items-center justify-center text-sm text-slate-500">
-        Loading Dietly...
-      </div>
-    );
+    return <LoadingScreen />;
   }
 
   return (
