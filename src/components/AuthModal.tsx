@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { X, Leaf, ArrowRight } from 'lucide-react';
+import { X, Leaf, ArrowRight, Eye, EyeOff } from 'lucide-react';
 import { UserProfile } from '../types';
 
 interface AuthModalProps {
@@ -19,6 +19,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
   const [name, setName] = useState('Dr. Adebayo');
   const [email, setEmail] = useState('adebayo@dietly.ng');
   const [password, setPassword] = useState('••••••••');
+  const [showPassword, setShowPassword] = useState(false);
 
   if (!isOpen) return null;
 
@@ -27,6 +28,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
     onSuccess({
       name: name || 'User',
       email: email || 'user@dietly.ng',
+      role: 'user',
       healthGoals: ['diabetes', 'immunity'],
       pantry: ['titus_fish', 'ugu', 'brown_rice', 'palm_oil'],
     });
@@ -89,13 +91,23 @@ export const AuthModal: React.FC<AuthModalProps> = ({
             <label className="block text-xs font-semibold text-slate-700 uppercase tracking-wider mb-1.5">
               Password
             </label>
-            <input
-              type="password"
-              value={password}
-              onChange={(e) => setPassword(e.target.value)}
-              required
-              className="w-full px-4 py-3 rounded-xl border border-slate-200 focus:outline-none focus:border-emerald-600 text-sm"
-            />
+            <div className="relative">
+              <input
+                type={showPassword ? 'text' : 'password'}
+                value={password}
+                onChange={(e) => setPassword(e.target.value)}
+                required
+                className="w-full px-4 py-3 pr-11 rounded-xl border border-slate-200 focus:outline-none focus:border-emerald-600 text-sm"
+              />
+              <button
+                type="button"
+                onClick={() => setShowPassword((prev) => !prev)}
+                aria-label={showPassword ? 'Hide password' : 'Show password'}
+                className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 transition-colors p-1"
+              >
+                {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+              </button>
+            </div>
           </div>
 
           <button

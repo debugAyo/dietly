@@ -39,9 +39,29 @@ export interface Dietitian {
   availableSlot: string;
 }
 
+export type UserRole = 'user' | 'nutritionist' | 'admin';
+
+export type ActivityLevel = 'sedentary' | 'light' | 'moderate' | 'active';
+
 export interface UserProfile {
+  id?: string;
+  username?: string;
   name: string;
+  surname?: string;
   email: string;
+  role: UserRole;
+  avatarUrl?: string;
+  dietaryPreference?: string;
+  onboardingCompleted?: boolean;
+  bio?: string;
+  phone?: string;
+  location?: string;
+  age?: number;
+  heightCm?: number;
+  weightKg?: number;
+  activityLevel?: ActivityLevel;
+  allergies?: string[];
+  householdSize?: number;
   healthGoals: string[];
   pantry: string[];
 }

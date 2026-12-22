@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { getAccessToken } from '../lib/supabase';
 import {
   Sparkles,
   Search,
@@ -69,9 +70,13 @@ export const Dashboard: React.FC<DashboardProps> = ({ currentUser, activeTab, se
       );
       const goalObj = HEALTH_GOALS.find((g) => g.id === selectedGoal);
 
+      const token = await getAccessToken();
       const res = await fetch('/api/gemini/generate-meal', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: {
+          'Content-Type': 'application/json',
+          ...(token ? { Authorization: `Bearer ${token}` } : {}),
+        },
         body: JSON.stringify({
           ingredients: ingredientNames,
           healthGoal: goalObj?.name || 'General Wellness',
@@ -126,9 +131,13 @@ export const Dashboard: React.FC<DashboardProps> = ({ currentUser, activeTab, se
     setIsSendingChat(true);
 
     try {
+      const token = await getAccessToken();
       const res = await fetch('/api/gemini/chat', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: {
+          'Content-Type': 'application/json',
+          ...(token ? { Authorization: `Bearer ${token}` } : {}),
+        },
         body: JSON.stringify({ message: userMsg }),
       });
       const data = await res.json();

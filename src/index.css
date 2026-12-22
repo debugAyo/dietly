@@ -1,1 +1,23 @@
 @import "tailwindcss";
+
+@keyframes dietly-marquee {
+  0% {
+    transform: translateX(0);
+  }
+  100% {
+    transform: translateX(-50%);
+  }
+}
+
+.dietly-marquee-track {
+  display: flex;
+  align-items: center;
+  gap: 0.9rem;
+  width: max-content;
+  padding: 1.5rem 0;
+  animation: dietly-marquee 30s linear infinite;
+}
+
+.dietly-marquee-wrap:hover .dietly-marquee-track {
+  animation-play-state: paused;
+}
