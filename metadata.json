@@ -1,0 +1,6 @@
+{
+  "name": "Dietly - Personalized Nigerian Meals",
+  "description": "SaaS platform for personalized Nigerian meals and health-focused pantry management",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
