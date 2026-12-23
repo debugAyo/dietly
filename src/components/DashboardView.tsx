@@ -65,6 +65,48 @@ const ROLE_LABELS: Record<UserProfile['role'], string> = {
   admin: 'Admin',
 };
 
+function renderInlineFormatting(text: string): React.ReactNode[] {
+  const parts = text.split(/(\*\*[^*]+\*\*|\*[^*]+\*)/g);
+  return parts.map((part, i) => {
+    if (part.startsWith('**') && part.endsWith('**')) {
+      return (
+        <strong key={i} className="font-bold">
+          {part.slice(2, -2)}
+        </strong>
+      );
+    }
+    if (part.startsWith('*') && part.endsWith('*')) {
+      return (
+        <em key={i} className="italic">
+          {part.slice(1, -1)}
+        </em>
+      );
+    }
+    return <React.Fragment key={i}>{part}</React.Fragment>;
+  });
+}
+
+function renderFormattedMessage(text: string): React.ReactNode {
+  const lines = text.split('\n');
+  return (
+    <div className="space-y-1.5">
+      {lines.map((line, idx) => {
+        const trimmed = line.trim();
+        if (!trimmed) return <div key={idx} className="h-1" />;
+        if (/^[-*•]\s+/.test(trimmed)) {
+          return (
+            <div key={idx} className="flex items-start gap-2 pl-0.5">
+              <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 shrink-0 mt-1.5" />
+              <span>{renderInlineFormatting(trimmed.replace(/^[-*•]\s+/, ''))}</span>
+            </div>
+          );
+        }
+        return <p key={idx}>{renderInlineFormatting(trimmed)}</p>;
+      })}
+    </div>
+  );
+}
+
 const SAMPLE_RECIPES: Record<string, RecipeCardData> = {
   diabetes: {
     id: 'rec_diabetes',
@@ -430,6 +472,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
           message: clean,
           language: chatLanguage,
           history: recentHistory,
+          userName: firstName,
         }),
       });
       const data = await res.json();
@@ -1061,7 +1104,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                         : 'bg-slate-100 text-slate-800 rounded-bl-sm'
                     }`}
                   >
-                    <p>{msg.text}</p>
+                    {msg.sender === 'ai' ? renderFormattedMessage(msg.text) : <p>{msg.text}</p>}
                     <p
                       className={`text-[10px] mt-1 ${
                         msg.sender === 'user' ? 'text-emerald-100' : 'text-slate-400'

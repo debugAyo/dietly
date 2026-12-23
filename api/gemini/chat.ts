@@ -33,7 +33,7 @@ export default async function handler(req: any, res: any) {
   }
 
   try {
-    const { message, language = "English", history } = req.body || {};
+    const { message, language = "English", history, userName = "" } = req.body || {};
     const cleanMessage = sanitizeText(message, 600);
 
     if (!cleanMessage) {
@@ -56,7 +56,10 @@ export default async function handler(req: any, res: any) {
       model: process.env.GEMINI_MODEL || "gemini-3.5-flash-lite",
       history: safeHistory,
       config: {
-        systemInstruction: buildDrNkechiInstruction(sanitizeText(language, 30) || "English"),
+        systemInstruction: buildDrNkechiInstruction(
+          sanitizeText(language, 30) || "English",
+          sanitizeText(userName, 40)
+        ),
         maxOutputTokens: 450,
       },
     });
