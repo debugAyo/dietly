@@ -86,7 +86,6 @@ export const LoginView: React.FC<LoginViewProps> = ({ onNavigate, onLoginSuccess
           healthGoals: ['diabetes'],
           pantry: ['Titus Fish', 'Ugu', 'Ofada Rice'],
         });
-        onNavigate('dashboard');
       } else {
         let loginEmail = identifier.trim();
         if (!loginEmail) {
@@ -142,7 +141,6 @@ export const LoginView: React.FC<LoginViewProps> = ({ onNavigate, onLoginSuccess
             ? profile.inventory
             : ['Titus Fish', 'Ugu', 'Ofada Rice'],
         });
-        onNavigate('dashboard');
       }
     } catch (err: any) {
       setError(err?.message || 'Something went wrong. Please try again.');

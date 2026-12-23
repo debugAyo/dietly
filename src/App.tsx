@@ -344,6 +344,7 @@ export default function App() {
             if (profile.healthGoals[0]) setHealthGoal(profile.healthGoals[0]);
             if (profile.pantry.length > 0) setInventory(profile.pantry);
             setShowLoginLoader(true);
+            setCurrentView('dashboard');
           }}
         />
       )}

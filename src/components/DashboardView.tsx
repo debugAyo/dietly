@@ -452,7 +452,12 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
     }
 
     if (isSupabaseConfigured && user.id) {
-      supabase.from('chat_messages').insert({ user_id: user.id, sender: 'user', text: clean }).then();
+      const { error: userChatErr } = await supabase
+        .from('chat_messages')
+        .insert({ user_id: user.id, sender: 'user', text: clean });
+      if (userChatErr) {
+        console.error('Failed to save user chat message:', userChatErr.message);
+      }
     }
 
     const recentHistory = chatMessages.slice(-6).map((m) => ({
@@ -483,10 +488,12 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
       setChatMessages((prev) => [...prev, { sender: 'ai', text: replyText, timestamp: replyTime }]);
 
       if (res.ok && isSupabaseConfigured && user.id) {
-        supabase
+        const { error: aiChatErr } = await supabase
           .from('chat_messages')
-          .insert({ user_id: user.id, sender: 'ai', text: replyText })
-          .then();
+          .insert({ user_id: user.id, sender: 'ai', text: replyText });
+        if (aiChatErr) {
+          console.error('Failed to save AI chat message:', aiChatErr.message);
+        }
       }
     } catch {
       setChatMessages((prev) => [
