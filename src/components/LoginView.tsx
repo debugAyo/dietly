@@ -151,30 +151,9 @@ export const LoginView: React.FC<LoginViewProps> = ({ onNavigate, onLoginSuccess
     }
   };
 
-  const handleGoogleSignIn = async () => {
+  const handleGoogleSignIn = () => {
     setError('');
-    setNotice('');
-    if (!isSupabaseConfigured) {
-      setError('Supabase is not configured yet. Add VITE_SUPABASE_URL and VITE_SUPABASE_ANON_KEY to your .env or Vercel Environment Variables.');
-      return;
-    }
-
-    setIsLoading(true);
-    try {
-      const { error: oauthError } = await supabase.auth.signInWithOAuth({
-        provider: 'google',
-        options: {
-          redirectTo: window.location.origin,
-        },
-      });
-      if (oauthError) {
-        setError(oauthError.message);
-        setIsLoading(false);
-      }
-    } catch (err: any) {
-      setError(err?.message || 'Google Sign-In failed.');
-      setIsLoading(false);
-    }
+    setNotice('Google Sign-In is still in development. Please use your email/username and password for now.');
   };
 
   return (
