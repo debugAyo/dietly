@@ -132,15 +132,18 @@ export default function App() {
       setAuthReady(true);
     });
 
-    const { data: listener } = supabase.auth.onAuthStateChange(async (event, session) => {
+    const { data: listener } = supabase.auth.onAuthStateChange((event, session) => {
       if (session?.user) {
-        await loadProfile(session.user.id, session.user.email, session.user.user_metadata);
+        // Defer profile query to avoid holding Supabase's auth lock inside onAuthStateChange
+        setTimeout(() => {
+          loadProfile(session.user.id, session.user.email, session.user.user_metadata);
+        }, 0);
         if (event === 'SIGNED_IN') {
           lastActivityRef.current = Date.now();
           setTimeoutWarning(null);
           setCurrentView((prev) => (prev === 'login' ? 'dashboard' : prev));
         }
-      } else {
+      } else if (event === 'SIGNED_OUT') {
         setUser(null);
         setShowWelcomeTour(false);
         setTimeoutWarning(null);
