@@ -19,6 +19,7 @@ export default function App() {
   const [inventory, setInventory] = useState<string[]>(['Titus Fish', 'Ugu', 'Ofada Rice']);
   const [authReady, setAuthReady] = useState<boolean>(!isSupabaseConfigured);
   const [showWelcomeTour, setShowWelcomeTour] = useState<boolean>(false);
+  const [showLoginLoader, setShowLoginLoader] = useState<boolean>(false);
   const [timeoutWarning, setTimeoutWarning] = useState<number | null>(null);
   const lastActivityRef = useRef<number>(Date.now());
 
@@ -286,7 +287,21 @@ export default function App() {
   };
 
   if (!authReady) {
-    return <LoadingScreen />;
+    return (
+      <div className="min-h-screen bg-[#fcfdfd] flex items-center justify-center text-xs text-slate-400">
+        Starting Dietly...
+      </div>
+    );
+  }
+
+  if (showLoginLoader && user) {
+    return (
+      <LoadingScreen
+        userName={(user.name || user.username || 'Friend').split(/\s+/)[0]}
+        durationMs={4500}
+        onDone={() => setShowLoginLoader(false)}
+      />
+    );
   }
 
   return (
@@ -328,6 +343,7 @@ export default function App() {
             setUser(profile);
             if (profile.healthGoals[0]) setHealthGoal(profile.healthGoals[0]);
             if (profile.pantry.length > 0) setInventory(profile.pantry);
+            setShowLoginLoader(true);
           }}
         />
       )}
