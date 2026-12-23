@@ -563,6 +563,22 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
               ))}
             </div>
 
+            {user.role === 'admin' && (
+              <button
+                type="button"
+                onClick={() => setActiveTab('admin')}
+                className={`px-3 py-1.5 rounded-full text-xs font-bold flex items-center gap-1.5 transition-all ${
+                  activeTab === 'admin'
+                    ? 'bg-emerald-600 text-white shadow-sm'
+                    : 'bg-emerald-50 text-emerald-800 border border-emerald-200 hover:bg-emerald-100'
+                }`}
+                title="Open Admin Section"
+              >
+                <Shield className="w-3.5 h-3.5" />
+                <span className="hidden sm:inline">Admin</span>
+              </button>
+            )}
+
             <button
               type="button"
               onClick={() => setIsProfileOpen(true)}

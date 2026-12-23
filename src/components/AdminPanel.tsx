@@ -12,6 +12,7 @@ import {
   BookmarkCheck,
   Shield,
   RefreshCw,
+  Search,
 } from 'lucide-react';
 import { supabase } from '../lib/supabase';
 import { UserRole } from '../types';
@@ -37,10 +38,18 @@ interface AdminPanelProps {
   isDark?: boolean;
 }
 
+const ROLE_LABELS: Record<UserRole, string> = {
+  user: 'Member',
+  nutritionist: 'Nutritionist',
+  admin: 'Admin',
+};
+
 export const AdminPanel: React.FC<AdminPanelProps> = ({ currentAdminId, isDark = false }) => {
   const [users, setUsers] = useState<AdminUserRow[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
+  const [searchQuery, setSearchQuery] = useState('');
+  const [roleFilter, setRoleFilter] = useState<'all' | UserRole>('all');
   const [editingId, setEditingId] = useState<string | null>(null);
   const [editDraft, setEditDraft] = useState<{
     full_name: string;
@@ -79,6 +88,65 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({ currentAdminId, isDark =
 
   const totalChats = users.reduce((sum, u) => sum + Number(u.chat_count || 0), 0);
   const totalRecipes = users.reduce((sum, u) => sum + Number(u.recipe_count || 0), 0);
+  const adminCount = users.filter((u) => u.role === 'admin').length;
+
+  const filteredUsers = users.filter((u) => {
+    if (roleFilter !== 'all' && u.role !== roleFilter) return false;
+    const q = searchQuery.trim().toLowerCase();
+    if (!q) return true;
+    return (
+      (u.full_name || '').toLowerCase().includes(q) ||
+      (u.username || '').toLowerCase().includes(q) ||
+      (u.email || '').toLowerCase().includes(q)
+    );
+  });
+
+  const handleQuickRoleChange = async (u: AdminUserRow, nextRole: UserRole) => {
+    if (nextRole === u.role) return;
+    if (u.id === currentAdminId && nextRole !== 'admin') {
+      setError('You cannot remove your own admin role.');
+      return;
+    }
+    const label = u.full_name || u.email || 'this user';
+    if (
+      nextRole === 'admin' &&
+      !confirm(`Promote ${label} to ADMIN? They will get full access to manage all accounts and unlimited Dr. Nkechi chats.`)
+    ) {
+      return;
+    }
+
+    setBusyId(u.id);
+    setError('');
+    setStatusMsg('');
+    try {
+      // Prefer the dedicated RPC; fall back to direct profiles update if v6 migration hasn't been run yet
+      const { error: rpcError } = await supabase.rpc('admin_set_user_role', {
+        target_user_id: u.id,
+        new_role: nextRole,
+      });
+
+      if (rpcError) {
+        if (rpcError.message.includes('Could not find the function')) {
+          const { error: fallbackErr } = await supabase
+            .from('profiles')
+            .update({ role: nextRole, updated_at: new Date().toISOString() })
+            .eq('id', u.id);
+          if (fallbackErr) {
+            setError(fallbackErr.message);
+            return;
+          }
+        } else {
+          setError(rpcError.message);
+          return;
+        }
+      }
+
+      setStatusMsg(`Updated ${label} to ${ROLE_LABELS[nextRole]}.`);
+      await loadUsers();
+    } finally {
+      setBusyId(null);
+    }
+  };
 
   const startEdit = (u: AdminUserRow) => {
     setEditingId(u.id);
@@ -183,10 +251,10 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({ currentAdminId, isDark =
         <div>
           <h2 className="text-xl font-extrabold flex items-center gap-2">
             <Shield className="w-5 h-5 text-emerald-500" />
-            <span>Admin User & Role Management</span>
+            <span>Admin Section — Users & Roles</span>
           </h2>
           <p className={`text-xs mt-0.5 ${mutedText}`}>
-            View all registered accounts, total Dr. Nkechi chats, edit details, reset, or delete users.
+            Promote anyone to Admin or Nutritionist, edit details, reset data, or delete accounts.
           </p>
         </div>
         <button
@@ -200,7 +268,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({ currentAdminId, isDark =
       </div>
 
       {/* Summary Metrics */}
-      <div className="grid grid-cols-3 gap-3">
+      <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
         <div className={`p-4 rounded-2xl border ${isDark ? 'bg-slate-800/70 border-slate-700' : 'bg-slate-50 border-slate-200'}`}>
           <p className={`text-xs flex items-center gap-1.5 ${mutedText}`}>
             <Users className="w-3.5 h-3.5 text-emerald-500" /> Accounts
@@ -209,15 +277,51 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({ currentAdminId, isDark =
         </div>
         <div className={`p-4 rounded-2xl border ${isDark ? 'bg-slate-800/70 border-slate-700' : 'bg-slate-50 border-slate-200'}`}>
           <p className={`text-xs flex items-center gap-1.5 ${mutedText}`}>
-            <MessageSquare className="w-3.5 h-3.5 text-emerald-500" /> Total Bot Chats
+            <Shield className="w-3.5 h-3.5 text-emerald-500" /> Admins
+          </p>
+          <p className="text-2xl font-extrabold mt-1">{adminCount}</p>
+        </div>
+        <div className={`p-4 rounded-2xl border ${isDark ? 'bg-slate-800/70 border-slate-700' : 'bg-slate-50 border-slate-200'}`}>
+          <p className={`text-xs flex items-center gap-1.5 ${mutedText}`}>
+            <MessageSquare className="w-3.5 h-3.5 text-emerald-500" /> Bot Chats
           </p>
           <p className="text-2xl font-extrabold mt-1">{totalChats}</p>
         </div>
         <div className={`p-4 rounded-2xl border ${isDark ? 'bg-slate-800/70 border-slate-700' : 'bg-slate-50 border-slate-200'}`}>
           <p className={`text-xs flex items-center gap-1.5 ${mutedText}`}>
-            <BookmarkCheck className="w-3.5 h-3.5 text-emerald-500" /> Saved Recipes
+            <BookmarkCheck className="w-3.5 h-3.5 text-emerald-500" /> Recipes
           </p>
           <p className="text-2xl font-extrabold mt-1">{totalRecipes}</p>
+        </div>
+      </div>
+
+      {/* Search & Role Filters */}
+      <div className="flex flex-col sm:flex-row gap-3 items-stretch sm:items-center justify-between">
+        <div className="relative flex-1">
+          <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
+          <input
+            type="text"
+            value={searchQuery}
+            onChange={(e) => setSearchQuery(e.target.value)}
+            placeholder="Search by name, @username, or email..."
+            className={`w-full pl-9 pr-3 py-2 rounded-xl border text-xs focus:outline-none focus:border-emerald-600 ${inputClass}`}
+          />
+        </div>
+        <div className="flex flex-wrap gap-1.5">
+          {(['all', 'admin', 'nutritionist', 'user'] as const).map((r) => (
+            <button
+              key={r}
+              type="button"
+              onClick={() => setRoleFilter(r)}
+              className={`px-3 py-1.5 rounded-full text-[11px] font-bold border transition-all ${
+                roleFilter === r
+                  ? 'bg-emerald-600 text-white border-emerald-600'
+                  : `${inputClass} hover:border-emerald-400`
+              }`}
+            >
+              {r === 'all' ? 'All' : ROLE_LABELS[r]}
+            </button>
+          ))}
         </div>
       </div>
 
@@ -244,7 +348,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({ currentAdminId, isDark =
             <thead>
               <tr className={`border-b ${isDark ? 'border-slate-800 text-slate-400' : 'border-slate-200 text-slate-500'}`}>
                 <th className="py-2.5 pr-3">User</th>
-                <th className="py-2.5 px-3">Role</th>
+                <th className="py-2.5 px-3">Role (Quick Switch)</th>
                 <th className="py-2.5 px-3">Goal</th>
                 <th className="py-2.5 px-3 text-center">Chats</th>
                 <th className="py-2.5 px-3 text-center">Recipes</th>
@@ -252,9 +356,10 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({ currentAdminId, isDark =
               </tr>
             </thead>
             <tbody className={`divide-y ${isDark ? 'divide-slate-800' : 'divide-slate-100'}`}>
-              {users.map((u) => {
+              {filteredUsers.map((u) => {
                 const isEditing = editingId === u.id;
                 const isBusy = busyId === u.id;
+                const isSelf = u.id === currentAdminId;
                 return (
                   <tr key={u.id} className="align-middle">
                     <td className="py-3 pr-3">
@@ -275,7 +380,14 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({ currentAdminId, isDark =
                         </div>
                       ) : (
                         <div>
-                          <p className="font-bold">{u.full_name || 'Unnamed'}</p>
+                          <p className="font-bold flex items-center gap-1.5">
+                            <span>{u.full_name || 'Unnamed'}</span>
+                            {isSelf && (
+                              <span className="px-1.5 py-0.5 text-[9px] font-bold uppercase rounded bg-emerald-100 text-emerald-800">
+                                You
+                              </span>
+                            )}
+                          </p>
                           <p className={`text-[11px] ${mutedText}`}>
                             {u.username ? `@${u.username} · ` : ''}
                             {u.email}
@@ -284,31 +396,29 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({ currentAdminId, isDark =
                       )}
                     </td>
                     <td className="py-3 px-3">
-                      {isEditing ? (
-                        <select
-                          value={editDraft.role}
-                          onChange={(e) => setEditDraft((d) => ({ ...d, role: e.target.value as UserRole }))}
-                          className={`px-2 py-1 rounded-lg border text-xs ${inputClass}`}
-                        >
-                          <option value="user">user</option>
-                          <option value="nutritionist">nutritionist</option>
-                          <option value="admin">admin</option>
-                        </select>
-                      ) : (
-                        <span
-                          className={`px-2 py-0.5 rounded-full text-[10px] font-bold uppercase ${
-                            u.role === 'admin'
-                              ? 'bg-emerald-600 text-white'
-                              : u.role === 'nutritionist'
-                              ? 'bg-teal-100 text-teal-800'
-                              : isDark
-                              ? 'bg-slate-800 text-slate-300'
-                              : 'bg-slate-100 text-slate-600'
-                          }`}
-                        >
-                          {u.role}
-                        </span>
-                      )}
+                      <select
+                        value={isEditing ? editDraft.role : u.role}
+                        disabled={isBusy || isSelf}
+                        onChange={(e) => {
+                          const next = e.target.value as UserRole;
+                          if (isEditing) {
+                            setEditDraft((d) => ({ ...d, role: next }));
+                          } else {
+                            handleQuickRoleChange(u, next);
+                          }
+                        }}
+                        className={`px-2.5 py-1.5 rounded-lg border text-[11px] font-bold cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed ${
+                          (isEditing ? editDraft.role : u.role) === 'admin'
+                            ? 'bg-emerald-600 text-white border-emerald-600'
+                            : (isEditing ? editDraft.role : u.role) === 'nutritionist'
+                            ? 'bg-teal-50 text-teal-800 border-teal-200'
+                            : inputClass
+                        }`}
+                      >
+                        <option value="user" className="text-slate-900 bg-white">Member</option>
+                        <option value="nutritionist" className="text-slate-900 bg-white">Nutritionist</option>
+                        <option value="admin" className="text-slate-900 bg-white">Admin</option>
+                      </select>
                     </td>
                     <td className="py-3 px-3 capitalize">
                       {isEditing ? (
@@ -374,7 +484,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({ currentAdminId, isDark =
                             >
                               <RotateCcw className="w-3.5 h-3.5" />
                             </button>
-                            {u.id !== currentAdminId && (
+                            {!isSelf && (
                               <button
                                 type="button"
                                 onClick={() => handleDeleteUser(u)}
@@ -392,6 +502,13 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({ currentAdminId, isDark =
                   </tr>
                 );
               })}
+              {filteredUsers.length === 0 && (
+                <tr>
+                  <td colSpan={6} className={`py-8 text-center text-xs ${mutedText}`}>
+                    No accounts match your search/filter.
+                  </td>
+                </tr>
+              )}
             </tbody>
           </table>
         </div>
