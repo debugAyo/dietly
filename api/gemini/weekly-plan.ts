@@ -1,6 +1,7 @@
 import { GoogleGenAI, Type } from "@google/genai";
 import { requireAuth } from "../_lib/auth.js";
 import { applyRateLimit, sanitizeText, detectPromptInjection } from "../_lib/security.js";
+import { generateContentWithFallback, formatGeminiError } from "../_lib/gemini.js";
 
 const ai = new GoogleGenAI({
   apiKey: process.env.GEMINI_API_KEY || "",
@@ -43,8 +44,7 @@ Create a practical 7-day Nigerian meal plan (Monday to Sunday) for:
 
 Also provide a consolidated weekly market shopping list using authentic Nigerian market units (Derica, Mudu, milk cups, cooking spoons, bunches, tubers, pieces) scaled for ${people} ${people === 1 ? "person" : "people"}.`;
 
-    const response = await ai.models.generateContent({
-      model: process.env.GEMINI_MODEL || "gemini-3.5-flash-lite",
+    const response = await generateContentWithFallback(ai, {
       contents: prompt,
       config: {
         responseMimeType: "application/json",
@@ -85,6 +85,8 @@ Also provide a consolidated weekly market shopping list using authentic Nigerian
     return res.status(200).json(JSON.parse(response.text || "{}"));
   } catch (error: any) {
     console.error("Error generating weekly plan:", error);
-    return res.status(500).json({ error: error.message || "Failed to generate weekly plan" });
+    return res.status(503).json({
+      error: formatGeminiError(error, "Failed to generate weekly plan. Please try again."),
+    });
   }
 }

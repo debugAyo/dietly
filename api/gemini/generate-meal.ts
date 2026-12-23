@@ -1,6 +1,7 @@
 import { GoogleGenAI, Type } from "@google/genai";
 import { requireAuth } from "../_lib/auth.js";
 import { applyRateLimit, sanitizeText, detectPromptInjection } from "../_lib/security.js";
+import { generateContentWithFallback, formatGeminiError } from "../_lib/gemini.js";
 
 const ai = new GoogleGenAI({
   apiKey: process.env.GEMINI_API_KEY || "",
@@ -60,8 +61,7 @@ The recipe must authentically use Nigerian ingredients and traditional cooking m
 Scale ALL ingredient quantities and traditional Nigerian measurements (e.g., Derica, Mudu, cooking spoons, cups, pinches) accurately for ${people} ${people === 1 ? "person" : "people"}.
 Provide a structured JSON response matching the requested schema.`;
 
-    const response = await ai.models.generateContent({
-      model: process.env.GEMINI_MODEL || "gemini-3.5-flash-lite",
+    const response = await generateContentWithFallback(ai, {
       contents: prompt,
       config: {
         responseMimeType: "application/json",
@@ -115,6 +115,8 @@ Provide a structured JSON response matching the requested schema.`;
     return res.status(200).json(JSON.parse(response.text || "{}"));
   } catch (error: any) {
     console.error("Error generating meal:", error);
-    return res.status(500).json({ error: error.message || "Failed to generate meal" });
+    return res.status(503).json({
+      error: formatGeminiError(error, "Failed to generate meal. Please try again."),
+    });
   }
 }

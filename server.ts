@@ -12,6 +12,11 @@ import {
   sanitizeChatHistory,
   buildDrNkechiInstruction,
 } from "./api/_lib/security.js";
+import {
+  generateContentWithFallback,
+  sendChatWithFallback,
+  formatGeminiError,
+} from "./api/_lib/gemini.js";
 
 dotenv.config();
 
@@ -88,8 +93,7 @@ The recipe must authentically use Nigerian ingredients and traditional cooking m
 Scale ALL ingredient quantities and traditional Nigerian measurements (e.g., Derica, Mudu, cooking spoons, cups, pinches) accurately for ${people} ${people === 1 ? "person" : "people"}.
 Provide a structured JSON response matching the requested schema.`;
 
-    const response = await ai.models.generateContent({
-      model: process.env.GEMINI_MODEL || "gemini-3.5-flash-lite",
+    const response = await generateContentWithFallback(ai, {
       contents: prompt,
       config: {
         responseMimeType: "application/json",
@@ -126,7 +130,9 @@ Provide a structured JSON response matching the requested schema.`;
     res.json(JSON.parse(response.text || "{}"));
   } catch (error: any) {
     console.error("Error generating meal:", error);
-    res.status(500).json({ error: error.message || "Failed to generate meal" });
+    res.status(503).json({
+      error: formatGeminiError(error, "Failed to generate meal. Please try again."),
+    });
   }
 });
 
@@ -166,23 +172,21 @@ app.post("/api/gemini/chat", async (req, res) => {
     }
 
     const safeHistory = sanitizeChatHistory(history, 6);
-    const chat = ai.chats.create({
-      model: process.env.GEMINI_MODEL || "gemini-3.5-flash-lite",
+    const response = await sendChatWithFallback(ai, {
       history: safeHistory,
-      config: {
-        systemInstruction: buildDrNkechiInstruction(
-          sanitizeText(language, 30) || "English",
-          sanitizeText(userName, 40)
-        ),
-        maxOutputTokens: 450,
-      },
+      systemInstruction: buildDrNkechiInstruction(
+        sanitizeText(language, 30) || "English",
+        sanitizeText(userName, 40)
+      ),
+      message: cleanMessage,
+      maxOutputTokens: 450,
     });
-
-    const response = await chat.sendMessage({ message: cleanMessage });
     res.json({ reply: response.text });
   } catch (error: any) {
     console.error("Error in chat:", error);
-    res.status(500).json({ error: error.message || "Failed to get AI response" });
+    res.status(503).json({
+      error: formatGeminiError(error, "Failed to get AI response. Please try again."),
+    });
   }
 });
 
@@ -218,8 +222,7 @@ Create a practical 7-day Nigerian meal plan (Monday to Sunday) for:
 
 Also provide a consolidated weekly market shopping list using authentic Nigerian market units (Derica, Mudu, milk cups, cooking spoons, bunches, tubers, pieces) scaled for ${people} ${people === 1 ? "person" : "people"}.`;
 
-    const response = await ai.models.generateContent({
-      model: process.env.GEMINI_MODEL || "gemini-3.5-flash-lite",
+    const response = await generateContentWithFallback(ai, {
       contents: prompt,
       config: {
         responseMimeType: "application/json",
@@ -259,7 +262,9 @@ Also provide a consolidated weekly market shopping list using authentic Nigerian
     res.json(JSON.parse(response.text || "{}"));
   } catch (error: any) {
     console.error("Error generating weekly plan:", error);
-    res.status(500).json({ error: error.message || "Failed to generate weekly plan" });
+    res.status(503).json({
+      error: formatGeminiError(error, "Failed to generate weekly plan. Please try again."),
+    });
   }
 });
 

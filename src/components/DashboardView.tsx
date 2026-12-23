@@ -66,24 +66,44 @@ const ROLE_LABELS: Record<UserProfile['role'], string> = {
 };
 
 function renderInlineFormatting(text: string): React.ReactNode[] {
-  const parts = text.split(/(\*\*[^*]+\*\*|\*[^*]+\*)/g);
-  return parts.map((part, i) => {
-    if (part.startsWith('**') && part.endsWith('**')) {
-      return (
-        <strong key={i} className="font-bold">
-          {part.slice(2, -2)}
-        </strong>
+  const nodes: React.ReactNode[] = [];
+  // Matches **bold** (including nested *italic* inside), __bold__, or single *italic* / _italic_
+  const pattern = /\*\*(.+?)\*\*|__(.+?)__|\*([^*\n]+?)\*|_([^_\n]+?)_/g;
+  let lastIndex = 0;
+  let match: RegExpExecArray | null;
+  let key = 0;
+
+  while ((match = pattern.exec(text)) !== null) {
+    if (match.index > lastIndex) {
+      nodes.push(
+        <React.Fragment key={`t-${key++}`}>
+          {text.slice(lastIndex, match.index)}
+        </React.Fragment>
       );
     }
-    if (part.startsWith('*') && part.endsWith('*')) {
-      return (
-        <em key={i} className="italic">
-          {part.slice(1, -1)}
+
+    if (match[1] !== undefined || match[2] !== undefined) {
+      nodes.push(
+        <strong key={`b-${key++}`} className="font-bold">
+          {renderInlineFormatting(match[1] ?? match[2])}
+        </strong>
+      );
+    } else if (match[3] !== undefined || match[4] !== undefined) {
+      nodes.push(
+        <em key={`i-${key++}`} className="italic">
+          {match[3] ?? match[4]}
         </em>
       );
     }
-    return <React.Fragment key={i}>{part}</React.Fragment>;
-  });
+    lastIndex = pattern.lastIndex;
+  }
+
+  if (lastIndex < text.length) {
+    nodes.push(
+      <React.Fragment key={`t-${key++}`}>{text.slice(lastIndex)}</React.Fragment>
+    );
+  }
+  return nodes;
 }
 
 function renderFormattedMessage(text: string): React.ReactNode {

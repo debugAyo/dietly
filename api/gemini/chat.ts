@@ -7,6 +7,7 @@ import {
   sanitizeChatHistory,
   buildDrNkechiInstruction,
 } from "../_lib/security.js";
+import { sendChatWithFallback, formatGeminiError } from "../_lib/gemini.js";
 
 const ai = new GoogleGenAI({
   apiKey: process.env.GEMINI_API_KEY || "",
@@ -52,22 +53,20 @@ export default async function handler(req: any, res: any) {
     }
 
     const safeHistory = sanitizeChatHistory(history, 6);
-    const chat = ai.chats.create({
-      model: process.env.GEMINI_MODEL || "gemini-3.5-flash-lite",
+    const response = await sendChatWithFallback(ai, {
       history: safeHistory,
-      config: {
-        systemInstruction: buildDrNkechiInstruction(
-          sanitizeText(language, 30) || "English",
-          sanitizeText(userName, 40)
-        ),
-        maxOutputTokens: 450,
-      },
+      systemInstruction: buildDrNkechiInstruction(
+        sanitizeText(language, 30) || "English",
+        sanitizeText(userName, 40)
+      ),
+      message: cleanMessage,
+      maxOutputTokens: 450,
     });
-
-    const response = await chat.sendMessage({ message: cleanMessage });
     return res.status(200).json({ reply: response.text });
   } catch (error: any) {
     console.error("Error in chat:", error);
-    return res.status(500).json({ error: error.message || "Failed to get AI response" });
+    return res.status(503).json({
+      error: formatGeminiError(error, "Failed to get AI response. Please try again."),
+    });
   }
 }
